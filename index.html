@@ -1079,14 +1079,16 @@ h2{font-size:22px}h3{font-size:24px;line-height:1.2}
 }
 .board-home .town-classroom-head h2 svg{width:26px!important;height:26px!important}
 .board-home .town-classroom-head{min-height:52px!important}
-/* ===== 3. 课程卡切换更丝滑：滚动曲线 + 卡片缩放/透明度过渡 ===== */
-.board-home .town-track{scroll-behavior:smooth}
+/* ===== 3. 课程卡切换更丝滑：仅透明度淡入淡出，不改尺寸/位置（避免底部视觉位移） ===== */
+/* 注意：JS 的 scrollTo({behavior:'smooth'}) 已负责横向平滑滚动，这里不再加 scroll-behavior 也不做 scale/位移 */
 .board-home .town-slide{
- transition:opacity .32s cubic-bezier(.22,.61,.36,1),transform .32s cubic-bezier(.22,.61,.36,1),filter .32s ease!important;
- transform:scale(.985);transform-origin:center center;opacity:.88;filter:saturate(.94);
+ transform:none!important;filter:none!important;
+ transition:opacity .28s ease!important;opacity:.9;
 }
-.board-home .town-slide.current{transform:scale(1);opacity:1;filter:none}
-.board-home .town-preview{transition:transform .32s cubic-bezier(.22,.61,.36,1),box-shadow .32s ease!important}
+.board-home .town-slide.current{opacity:1}
+.board-home .town-preview{transition:transform .28s ease!important}
+/* 底部入口区域固定：高度恒定，不随卡片动画产生位移 */
+.board-home .board-bottom-nav{flex:none!important;min-height:80px!important}
 /* ===== 4. 底部入口去掉圆形底色：图标直接站在场景上（参考图风格） ===== */
 .board-home .board-bottom-nav .board-resource::before,
 .board-home .board-bottom-nav .board-resource:nth-child(odd)::before,
@@ -1105,6 +1107,23 @@ h2{font-size:22px}h3{font-size:24px;line-height:1.2}
 .board-home .board-bottom-nav .board-resource:hover .owl-nav-art{transform:translateY(-6px) scale(1.08)}
 .board-home .board-bottom-nav .board-resource b{
  margin-top:1px!important;background:#fffdf6ed!important;border:1.5px solid #fff!important;
+}
+
+/* ===== v23 修复：所有课程卡文字完整显示；track 固定高度，切换时底部导航不跳动 ===== */
+.board-home .lesson-task-steps .task{min-height:38px!important;padding:2px 7px!important}
+.board-home .town-track{height:384px!important;flex:none!important;overflow-y:hidden!important;padding:6px 0!important}
+.board-home .town-course-content{height:100%!important}
+.board-home .board-bottom-nav{margin-top:12px!important}
+
+/* ===== 任务完成状态：序号保持原彩色数字不变，只把右侧箭头换成对勾 ===== */
+/* 任务条保持白底、彩色图标、深色文字，不做灰度；序号不变 */
+.board-home .lesson-task-steps li.is-done .task{background:#fff!important;border-color:#ecf1e4!important;color:#324a3f!important;box-shadow:0 2px 0 #e6ecdd!important}
+.board-home .lesson-task-steps li.is-done .task i{filter:none!important;opacity:1!important}
+/* 右侧箭头换成小绿勾，代替"已完成"文字 */
+.board-home .lesson-task-steps li.is-done .task::after{
+ content:"";width:7px!important;height:12px!important;border:solid #2e9d72!important;
+ border-width:0 2.5px 2.5px 0!important;transform:rotate(43deg)!important;
+ opacity:1!important;margin-left:auto!important;
 }
 </style></head><body>
 <div id="tool"></div><div id="wrap"><div id="dev"></div></div>
@@ -1247,6 +1266,11 @@ function liveTaskButton(lesson,name){
 function ltasks(lesson){
  return `<div class="tasks">${liveLessonPhases(lesson).flatMap(({names})=>names.map(name=>liveTaskButton(lesson,name))).join('')}</div>`;
 }
+function lessonTaskDone(lesson,label){
+ if(lesson.state==='done') return true;
+ if(lesson.state==='ready' && label==='课前') return true;
+ return false;
+}
 function lessonTaskSteps(lesson){
  const phases=liveLessonPhases(lesson);
  const initialPhase=lesson.state==='done' ? phases[1] : phases[0];
@@ -1254,7 +1278,11 @@ function lessonTaskSteps(lesson){
  let step=1;
  return phases.filter(({names})=>names.length).map(({label,names})=>{
   const start=step;
-  const items=names.map(name=>`<li${name===priority ? ' class="is-priority"' : ''}><span class="lesson-step-number" aria-hidden="true">${step++}</span>${liveTaskButton(lesson,name)}</li>`);
+  const done=lessonTaskDone(lesson,label);
+  const items=names.map(name=>{
+   const cls=[done?'is-done':'',name===priority&&!done?'is-priority':''].filter(Boolean).join(' ');
+   return `<li${cls?` class="${cls}"`:''}><span class="lesson-step-number" aria-hidden="true">${step++}</span>${liveTaskButton(lesson,name)}</li>`;
+  });
   return `<section class="lesson-task-group"><h4>${label}</h4><ol class="lesson-task-steps" start="${start}">${items.join('')}</ol></section>`;
  }).join('');
 }
